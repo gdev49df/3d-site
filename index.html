@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Остров с маяком — 3D</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="loader"><div class="spin"></div><span>Загрузка модели…</span></div>
+<header>
+  <h1>Остров с маяком</h1>
+  <p>Модель сделана в Blender · крути мышью или пальцем, колесо — масштаб</p>
+</header>
+<div class="controls">
+  <button id="rot" class="on">Автовращение</button>
+  <button id="day">Ночь</button>
+  <a href="island.glb" download>Скачать .glb</a>
+</div>
+<footer>Разработано gDev</footer>
+<script type="module" src="main.js"></script>
+</body>
+</html>

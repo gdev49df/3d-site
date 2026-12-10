@@ -1,0 +1,18 @@
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#9cc7f2;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#10243a}
+body.night{background:#0b1430;color:#e8f0ff}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;top:20px;left:24px;right:24px;pointer-events:none}
+h1{font-size:clamp(22px,4vw,38px);font-weight:700;letter-spacing:-.02em}
+header p{margin-top:6px;opacity:.75;font-size:14px}
+.controls{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.controls button,.controls a{border:0;border-radius:999px;padding:11px 20px;font:600 14px inherit;font-family:inherit;cursor:pointer;background:rgba(255,255,255,.75);color:#10243a;backdrop-filter:blur(8px);text-decoration:none;transition:.2s}
+.controls button.on{background:#10243a;color:#fff}
+.controls button:hover,.controls a:hover{transform:translateY(-2px)}
+body.night .controls button,body.night .controls a{background:rgba(255,255,255,.14);color:#fff}
+body.night .controls button.on{background:#ffd36b;color:#1a1a2e}
+footer{position:fixed;bottom:16px;width:100%;text-align:center;font-size:13px;opacity:.6}
+#loader{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:inherit;transition:opacity .5s;z-index:5}
+#loader.hide{opacity:0;pointer-events:none}
+.spin{width:38px;height:38px;border:4px solid rgba(0,0,0,.15);border-top-color:#10243a;border-radius:50%;animation:s 1s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
