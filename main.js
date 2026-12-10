@@ -122,7 +122,7 @@ new GLTFLoader().load('island.glb', gltf => {
 
 // ---------- splashes ----------
 const MAXD = 600, MAXR = 40;
-const dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.07, 0),
+const dropMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.04, 0),
   new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, emissive: 0x335577, emissiveIntensity: 0.4 }), MAXD);
 dropMesh.frustumCulled = false;
 scene.add(dropMesh);
@@ -142,18 +142,18 @@ function ring(x, z, size, dur) {
   m.visible = true;
 }
 function splash(x, z, power = 1) {
-  const n = Math.round(10 + 14 * power);
+  const n = Math.round(6 + 8 * power);
   const y0 = WATER_Y + wave(x, z, clock.elapsedTime);
   for (let i = 0; i < n; i++) {
     const d = drops[dropI++ % MAXD];
-    const ang = Math.random() * Math.PI * 2, sp = (0.4 + Math.random() * 1.4) * (0.7 + power * 0.5);
+    const ang = Math.random() * Math.PI * 2, sp = (0.3 + Math.random() * 0.9) * (0.6 + power * 0.35);
     d.alive = true; d.x = x; d.y = y0 + 0.05; d.z = z;
     d.vx = Math.cos(ang) * sp; d.vz = Math.sin(ang) * sp;
-    d.vy = (2.2 + Math.random() * 3.2) * (0.7 + power * 0.45);
-    d.max = d.life = 0.7 + Math.random() * 0.5; d.s = 0.6 + Math.random() * 0.9 * power;
+    d.vy = (1.4 + Math.random() * 2.0) * (0.6 + power * 0.3);
+    d.max = d.life = 0.7 + Math.random() * 0.5; d.s = 0.6 + Math.random() * 0.5 * power;
   }
-  ring(x, z, 0.9 + power * 0.9, 1.1);
-  if (power > 1) setTimeout(() => ring(x, z, 0.5 + power * 0.7, 1.0), 180);
+  ring(x, z, 0.45 + power * 0.4, 0.9);
+  if (power > 1) setTimeout(() => ring(x, z, 0.3 + power * 0.35, 0.8), 180);
 }
 let nextSplash = 0;
 function spawnSplash(t) {
@@ -182,7 +182,7 @@ function updateSplashes(dt, t) {
     else {
       d.vy -= 9.8 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.life -= dt;
       const wy = WATER_Y + wave(d.x, d.z, t);
-      if (d.y < wy && d.vy < 0 || d.life <= 0) { d.alive = false; if (Math.random() < 0.25) ring(d.x, d.z, 0.25, 0.7); }
+      if (d.y < wy && d.vy < 0 || d.life <= 0) { d.alive = false; if (Math.random() < 0.25) ring(d.x, d.z, 0.12, 0.5); }
       dummy.position.set(d.x, d.y, d.z);
       dummy.scale.setScalar(d.s * Math.min(1, d.life / (d.max * 0.4)));
     }
