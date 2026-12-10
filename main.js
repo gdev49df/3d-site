@@ -45,7 +45,6 @@ function applyTheme() {
   sun.color.set(night ? 0x8fa8ff : 0xfff2d6);
   lampLight.intensity = night ? 120 : 0;
   document.body.classList.toggle('night', night);
-  document.getElementById('day').textContent = night ? 'День' : 'Ночь';
 }
 applyTheme();
 
@@ -207,11 +206,6 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-document.getElementById('rot').onclick = e => {
-  controls.autoRotate = !controls.autoRotate;
-  e.target.classList.toggle('on', controls.autoRotate);
-};
-document.getElementById('day').onclick = () => { night = !night; applyTheme(); };
 
 renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime();
