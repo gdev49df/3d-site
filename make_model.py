@@ -1,4 +1,4 @@
-import bpy, bmesh, math, random, sys
+import bpy, bmesh, math, random, sys, os
 from mathutils import Vector
 random.seed(11)
 out = sys.argv[-1]
@@ -29,8 +29,8 @@ M = {
     "white": mat("White", (0.95, 0.95, 0.92), 0.5),
     "red": mat("Red", (0.78, 0.1, 0.09), 0.5),
     "trunk": mat("Trunk", (0.33, 0.2, 0.11), 0.9),
-    "leaf": mat("Leaf", (0.1, 0.42, 0.18), 0.85),
-    "leaf2": mat("LeafLight", (0.3, 0.6, 0.2), 0.85),
+    "leaf": mat("Leaf", (0.15, 0.5, 0.2), 0.85),
+    "leaf2": mat("LeafLight", (0.15, 0.5, 0.2), 0.85),
     "glass": mat("Lamp", (1, 0.85, 0.4), 0.2, emit=(1, 0.75, 0.2)),
     "dark": mat("Dark", (0.1, 0.1, 0.13), 0.6),
     "wood": mat("Wood", (0.55, 0.35, 0.18), 0.8),
@@ -145,11 +145,12 @@ for i in range(4):
     h = 0.85
     cyl(f"LH_{i}", radii[i], h, (lx, ly, z + h / 2), "red" if i % 2 else "white", 28, r2=radii[i + 1], smooth=True)
     z += h
-# door with frame and arch
-box("LH_DoorFrame", (0.12, 0.42, 0.62), (lx + 0.8, ly, base + 0.6), "dark")
-box("LH_Door", (0.14, 0.34, 0.54), (lx + 0.82, ly, base + 0.58), "wood")
-cyl("LH_DoorArch", 0.21, 0.14, (lx + 0.82, ly, base + 0.85), "wood", 12, rot=(0, math.pi / 2, 0))
-ico("LH_Knob", 0.03, (lx + 0.9, ly + 0.1, base + 0.58), "yellow")
+# door: flush frame + panel
+box("LH_DoorFrame", (0.07, 0.48, 0.68), (lx + 0.775, ly, base + 0.64), "dark")
+box("LH_Door", (0.09, 0.38, 0.6), (lx + 0.79, ly, base + 0.62), "wood")
+box("LH_DoorPlank", (0.1, 0.02, 0.6), (lx + 0.795, ly, base + 0.62), "wood2")
+ico("LH_Knob", 0.03, (lx + 0.84, ly + 0.12, base + 0.6), "yellow")
+box("LH_Mat", (0.3, 0.46, 0.03), (lx + 0.95, ly, base + 0.32), "rock")
 # windows on several sides, with frames
 for i, (zz, ang) in enumerate([(1.0, 0.9), (1.9, -0.8), (2.7, 2.2), (3.0, -2.4), (1.6, 3.5)]):
     rr = radii[min(int((zz - 0.3) / 0.85), 3)] - 0.1
@@ -186,8 +187,10 @@ bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.98, radius2=0.0, depth=0.5
 o = bpy.context.object; o.name = "CottageRoof"; o.scale.y = 0.85; put(o, "red")
 box("Chimney", (0.14, 0.14, 0.4), cw(0.25, 0.12, 2.25), "rock2", rot=(0, 0, th))
 box("ChimneyCap", (0.19, 0.19, 0.04), cw(0.25, 0.12, 2.47), "dark", rot=(0, 0, th))
-box("CottageDoor", (0.24, 0.06, 0.42), cw(0.18, -0.47, 1.22 + 0.21), "wood", rot=(0, 0, th))
-box("DoorStep", (0.34, 0.16, 0.05), cw(0.18, -0.55, 1.26), "rock", rot=(0, 0, th))
+box("CottageDoorFrame", (0.34, 0.05, 0.56), cw(0.18, -0.465, 1.22 + 0.29), "wood2", rot=(0, 0, th))
+box("CottageDoor", (0.26, 0.06, 0.5), cw(0.18, -0.48, 1.22 + 0.27), "wood", rot=(0, 0, th))
+ico("CottageKnob", 0.025, cw(0.26, -0.52, 1.22 + 0.27), "yellow")
+box("DoorStep", (0.4, 0.16, 0.05), cw(0.18, -0.56, 1.26), "rock", rot=(0, 0, th))
 for i, (lx_, ly_, rz) in enumerate([(-0.28, -0.46, 0), (0.56, 0.0, math.pi / 2), (-0.56, 0.0, math.pi / 2)]):
     box(f"CotWinFrame{i}", (0.26, 0.05, 0.26), cw(lx_, ly_, 1.22 + 0.4), "wood2", rot=(0, 0, th + rz))
     box(f"CotWin{i}", (0.2, 0.06, 0.2), cw(lx_, ly_, 1.22 + 0.4), "window", rot=(0, 0, th + rz))
@@ -195,19 +198,28 @@ ico("Flowerbox", 0.001, cw(-0.28, -0.52, 1.5), "pink")
 for i in range(5):
     ico(f"Bloom{i}", 0.04, cw(-0.38 + i * 0.05, -0.52, 1.5), random.choice(["pink", "yellow", "red"]))
 
-# fence around cottage garden
-for i in range(14):
-    a = i * 2 * math.pi / 14
-    if 4.4 < a < 5.2:
+# fence around cottage garden (posts + rails only between existing posts)
+FN = 16; FR = 1.4
+fp = {}
+for i in range(FN):
+    a_ = i * 2 * math.pi / FN
+    if 4.35 < a_ < 5.25:
         continue  # gate gap
-    fx, fy = cx + math.cos(a) * 1.35, cy + math.sin(a) * 1.35
-    if math.hypot(fx - lx, fy - ly) < 1.6 or math.hypot(fx, fy) > 3.1:
+    fx, fy = cx + math.cos(a_) * FR, cy + math.sin(a_) * FR
+    if math.hypot(fx - lx, fy - ly) < 1.7 or math.hypot(fx, fy) > 3.05:
         continue
-    box(f"FencePost{i}", (0.06, 0.06, 0.32), (fx, fy, 1.38), "white")
-    a2 = (i + 0.5) * 2 * math.pi / 14
-    if not (4.4 < a2 < 5.2):
-        mx, my = cx + math.cos(a2) * 1.35, cy + math.sin(a2) * 1.35
-        box(f"FenceRail{i}", (0.04, 0.36, 0.04), (mx, my, 1.45), "white", rot=(0, 0, a2 + math.pi / 2))
+    fp[i] = (fx, fy, a_)
+    box(f"FencePost{i}", (0.05, 0.05, 0.3), (fx, fy, 1.37), "white")
+    ico(f"FenceCap{i}", 0.03, (fx, fy, 1.54), "white")
+for i, (fx, fy, a_) in fp.items():
+    j = (i + 1) % FN
+    if j in fp:
+        gx, gy, _ = fp[j]
+        mx, my = (fx + gx) / 2, (fy + gy) / 2
+        ang = math.atan2(gy - fy, gx - fx)
+        ln = math.hypot(gx - fx, gy - fy)
+        for zz in (1.33, 1.45):
+            box(f"FenceRail{i}_{zz}", (ln, 0.025, 0.035), (mx, my, zz), "white", rot=(0, 0, ang))
 
 # ---------------- VEGETATION ----------------
 def pine(x, y, s=1.0):
@@ -220,11 +232,11 @@ def oak(x, y, s=1.0):
     jit = lambda: random.uniform(-0.1, 0.1)
     for (dx, dy, dz, r, m) in [(0, 0, 1.0, 0.55, "leaf"), (0.3, 0.1, 0.85, 0.4, "leaf2"),
                                (-0.28, -0.1, 0.88, 0.4, "leaf"), (0.05, 0.28, 1.2, 0.35, "leaf2")]:
-        ico("OakCrown", r * s, (x + dx * s, y + dy * s, 1.22 + dz * s), m, sub=1)
+        ico("OakCrown", r * s, (x + dx * s, y + dy * s, 1.22 + dz * s), "leaf", sub=1)
 
 for (x, y, s) in [(-2.0, -0.9, 1.15), (0.5, 2.0, 0.95), (2.4, 1.2, 1.2), (-1.7, 1.8, 0.85), (0.1, -2.2, 1.0), (-2.5, 0.4, 0.8)]:
     pine(x, y, s)
-oak(-1.0, -2.0, 1.0)
+oak(1.4, 2.5, 0.95)
 oak(2.6, -2.0, 0.8)
 
 def free(x, y, r=0.3):
@@ -238,7 +250,7 @@ for i in range(16):
         x, y = math.cos(a) * d, math.sin(a) * d
         if free(x, y, 0.3): break
     s = random.uniform(0.15, 0.3)
-    ico(f"Bush{i}", s, (x, y, 1.22 + s * 0.5), random.choice(["leaf", "grass2", "leaf2"]), scale=(1, 1, 0.8))
+    ico(f"Bush{i}", s, (x, y, 1.22 + s * 0.5), "leaf", scale=(1, 1, 0.8))
 for i in range(40):
     for _ in range(20):
         a = random.uniform(0, 2 * math.pi); d = random.uniform(0.8, 3.15)
@@ -251,7 +263,7 @@ for i in range(50):
     a = random.uniform(0, 2 * math.pi); d = random.uniform(0.5, 3.2)
     x, y = math.cos(a) * d, math.sin(a) * d
     if free(x, y, 0.05):
-        cyl(f"Tuft{i}", 0.035, 0.18, (x, y, 1.3), "leaf2", 4, r2=0.0)
+        cyl(f"Tuft{i}", 0.035, 0.18, (x, y, 1.3), "grass2", 4, r2=0.0)
 
 # path of stepping stones: lighthouse door -> cottage -> pier
 path = [(lx + 1.15, ly - 0.1), (0.7, -0.4), (1.1, -0.9), (2.3, -1.65), (2.9, -1.6), (3.3, -1.35)]
@@ -291,17 +303,95 @@ box("Crate2", (0.28, 0.28, 0.28), (6.33, -1.0, deck_z + 0.54), "wood", rot=(0, 0
 cyl("Bollard", 0.06, 0.2, (7.35, -1.55, deck_z + 0.14), "dark", 8)
 
 # ---------------- BOATS ----------------
-ico("Boat", 0.5, (7.4, -3.3, WATER_Z + 0.05), "red", scale=(1.4, 0.5, 0.36), rot=(0, 0, 0.5), smooth=True)
-ico("BoatStripe", 0.5, (7.4, -3.3, WATER_Z + 0.2), "white", scale=(1.38, 0.47, 0.12), rot=(0, 0, 0.5), smooth=True)
-cyl("Mast", 0.03, 1.3, (7.4, -3.3, 0.2), "wood2", 6)
-bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.55, radius2=0.55, depth=0.02,
-                                location=(7.65, -3.25, 0.4), rotation=(math.pi / 2, 0, 0.5))
-o = bpy.context.object; o.name = "Sail"; o.scale = (0.9, 1.0, 1.0); put(o, "white")
-box("SailFlag", (0.2, 0.02, 0.1), (7.4, -3.3, 0.9), "red", rot=(0, 0, 0.5))
-# rowboat by the pier
-ico("Rowboat", 0.45, (5.2, -2.7, WATER_Z + 0.05), "wood", scale=(1.3, 0.5, 0.3), rot=(0, 0, -0.15), smooth=True)
-box("RowSeat", (0.06, 0.4, 0.04), (5.2, -2.7, WATER_Z + 0.2), "wood2", rot=(0, 0, -0.15))
-box("Oar", (0.8, 0.03, 0.02), (5.15, -2.5, WATER_Z + 0.25), "wood2", rot=(0, 0, -0.15))
+def make_hull(name, mats, open_boat=False):
+    bm = bmesh.new(); n = 16; rings = []
+    for i in range(n + 1):
+        t = i / n; x = -0.9 + 1.9 * t
+        if t < 0.45: w = 0.28 + 0.14 * math.sin(math.pi / 2 * t / 0.45)
+        else: w = 0.42 * max(0.0, 1 - ((t - 0.45) / 0.55) ** 1.8) ** 0.7
+        d = 0.05 + 0.25 * max(0.0, 1 - ((t - 0.4) / 0.62) ** 2)
+        zt = 0.2 + 0.14 * t * t
+        half = [(w, zt), (w * 0.93, 0.0), (w * 0.62, -d * 0.6), (0, -d)]
+        pts = half + [(-y, z) for (y, z) in reversed(half[:-1])]
+        rings.append([bm.verts.new((x, y, z)) for (y, z) in pts])
+    faces = []
+    for i in range(n):
+        for k in range(6):
+            f = bm.faces.new((rings[i][k], rings[i][k + 1], rings[i + 1][k + 1], rings[i + 1][k]))
+            f.material_index = 1 if k in (0, 5) else 0
+    bm.faces.new(rings[0]).material_index = 0  # transom
+    if open_boat:
+        inner = []
+        for i in range(n + 1):
+            r = rings[i]
+            a_ = bm.verts.new((r[0].co.x, r[0].co.y * 0.86, r[0].co.z - 0.1))
+            b_ = bm.verts.new((r[6].co.x, r[6].co.y * 0.86, r[6].co.z - 0.1))
+            inner.append((a_, b_))
+        for i in range(n):
+            bm.faces.new((rings[i][0], inner[i][0], inner[i + 1][0], rings[i + 1][0])).material_index = 2
+            bm.faces.new((rings[i][6], rings[i + 1][6], inner[i + 1][1], inner[i][1])).material_index = 2
+            bm.faces.new((inner[i][0], inner[i][1], inner[i + 1][1], inner[i + 1][0])).material_index = 2
+    else:
+        for i in range(n):
+            bm.faces.new((rings[i][0], rings[i][6], rings[i + 1][6], rings[i + 1][0])).material_index = 2
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+    for m in mats: o.data.materials.append(M[m])
+    return o
+
+def sail(name, P0, P1, P2, belly, m="white", n=6):
+    bm = bmesh.new(); g = {}
+    for i in range(n + 1):
+        for j in range(n + 1 - i):
+            a, b = i / n, j / n; c = 1 - a - b
+            p = [a * P0[k] + b * P1[k] + c * P2[k] for k in range(3)]
+            p[1] += belly * 27 * a * b * c
+            g[(i, j)] = bm.verts.new(p)
+    for i in range(n):
+        for j in range(n - i):
+            bm.faces.new((g[(i, j)], g[(i + 1, j)], g[(i, j + 1)]))
+            if j < n - i - 1:
+                bm.faces.new((g[(i + 1, j)], g[(i + 1, j + 1)], g[(i, j + 1)]))
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+    o.data.materials.append(M[m])
+    for p in o.data.polygons: p.use_smooth = True
+    return o
+
+def kid(o, parent, loc=None, rot=None):
+    o.parent = parent
+    if loc is not None: o.location = loc
+    if rot is not None: o.rotation_euler = rot
+    return o
+
+def empty(name, loc, rz=0.0):
+    bpy.ops.object.empty_add(location=loc, rotation=(0, 0, rz))
+    e = bpy.context.object; e.name = name; return e
+
+# sailboat
+B = empty("Boat", (7.4, -3.4, WATER_Z + 0.02), 0.5)
+B.scale = (1.35, 1.35, 1.35)
+kid(make_hull("BoatHull", ["blue", "white", "wood"]), B)
+kid(box("BoatCabin", (0.55, 0.42, 0.17), (0, 0, 0), "white"), B, (-0.12, 0, 0.32))
+kid(box("BoatCabinRoof", (0.6, 0.46, 0.03), (0, 0, 0), "wood2"), B, (-0.12, 0, 0.42))
+for sd in (-1, 1):
+    kid(box(f"BoatPorthole{sd}", (0.12, 0.02, 0.07), (0, 0, 0), "window"), B, (-0.12, sd * 0.215, 0.33))
+kid(box("BoatHatch", (0.16, 0.14, 0.03), (0, 0, 0), "wood2"), B, (0.42, 0, 0.3))
+kid(cyl("BoatMast", 0.022, 2.0, (0, 0, 0), "metal", 8), B, (0.28, 0, 1.28))
+kid(box("BoatBoom", (0.85, 0.028, 0.028), (0, 0, 0), "metal"), B, (-0.14, 0, 0.5))
+kid(sail("BoatMain", (0.29, 0.02, 0.5), (0.29, 0.02, 2.2), (-0.56, 0.02, 0.5), 0.05), B)
+kid(sail("BoatJib", (0.98, -0.02, 0.34), (0.3, -0.02, 2.05), (0.3, -0.02, 0.5), -0.05), B)
+kid(box("BoatFlag", (0.16, 0.012, 0.09), (0, 0, 0), "red"), B, (0.37, 0, 2.2))
+kid(box("BoatRudder", (0.05, 0.03, 0.32), (0, 0, 0), "dark"), B, (-0.92, 0, 0.0))
+kid(cyl("BoatBowRail", 0.012, 0.22, (0, 0, 0), "metal", 6), B, (0.82, 0, 0.45))
+# rowboat
+R = empty("Rowboat", (5.3, -2.75, WATER_Z + 0.03), -0.15)
+R.scale = (0.85, 0.85, 0.85)
+kid(make_hull("RowHull", ["wood", "wood2", "wood2"], open_boat=True), R)
+kid(box("RowSeat", (0.07, 0.62, 0.035), (0, 0, 0), "wood"), R, (0.0, 0, 0.15))
+kid(box("RowSeat2", (0.07, 0.5, 0.035), (0, 0, 0), "wood"), R, (-0.5, 0, 0.17))
+kid(box("RowOarL", (0.9, 0.03, 0.02), (0, 0, 0), "wood2"), R, (0.0, 0.5, 0.32), (0, 0, 0.5))
+kid(box("RowOarR", (0.9, 0.03, 0.02), (0, 0, 0), "wood2"), R, (0.0, -0.5, 0.32), (0, 0, -0.5))
 # buoys
 for i, (bx, by) in enumerate([(-6.2, -3.2), (-6.8, 2.5), (5.8, 5.4), (-3.0, -6.4), (2.5, 6.8)]):
     cyl(f"Buoy{i}", 0.17, 0.3, (bx, by, WATER_Z + 0.1), "red", 10, r2=0.13, smooth=True)
@@ -309,27 +399,31 @@ for i, (bx, by) in enumerate([(-6.2, -3.2), (-6.8, 2.5), (5.8, 5.4), (-3.0, -6.4
     ico(f"BuoyTop{i}", 0.06, (bx, by, WATER_Z + 0.32), "yellow")
 
 # ---------------- SEAGULLS ----------------
-def gull(name, x, y, z, rz=0.0, flying=False):
-    ico(f"{name}Body", 0.1, (x, y, z), "white", scale=(1.6, 0.8, 0.8), rot=(0, 0, rz))
-    ico(f"{name}Head", 0.05, (x + math.cos(rz) * 0.17, y + math.sin(rz) * 0.17, z + 0.06), "white")
-    cone = cyl(f"{name}Beak", 0.02, 0.06, (x + math.cos(rz) * 0.23, y + math.sin(rz) * 0.23, z + 0.06), "yellow", 4, r2=0.0,
-               rot=(0, math.pi / 2, rz))
-    for sd in (-1, 1):
-        ang = 0.5 if flying else 0.1
-        box(f"{name}Wing{sd}", (0.16, 0.3, 0.02),
-            (x - math.sin(rz) * sd * 0.18, y + math.cos(rz) * sd * 0.18, z + (0.04 if flying else 0)),
-            "white", rot=(sd * -ang, 0, rz))
-gull("GullA", 7.2, -0.55, deck_z + 0.5, 0.8)
-gull("GullB", 3.4, -1.0, deck_z + 0.55, 2.4)
-gull("GullC", lx + 2.0, ly + 1.0, 5.2, 0.3, True)
-gull("GullD", lx - 1.6, ly - 0.6, 5.7, 3.5, True)
+def gull(name):
+    bpy.ops.object.empty_add(location=(0, 0, 0)); root = bpy.context.object; root.name = name
+    def child(o, parent, loc):
+        o.parent = parent; o.location = loc; return o
+    child(ico(f"{name}Body", 0.1, (0, 0, 0), "white", scale=(1.7, 0.8, 0.8)), root, (0, 0, 0))
+    child(ico(f"{name}Head", 0.05, (0, 0, 0), "white"), root, (0.18, 0, 0.05))
+    child(cyl(f"{name}Beak", 0.02, 0.07, (0, 0, 0), "yellow", 4, r2=0.0, rot=(0, math.pi / 2, 0)), root, (0.25, 0, 0.05))
+    child(ico(f"{name}Tail", 0.05, (0, 0, 0), "white", scale=(1.4, 0.7, 0.3)), root, (-0.2, 0, 0.0))
+    for tag, sd in (("L", 1), ("R", -1)):
+        bpy.ops.object.empty_add(location=(0, 0, 0)); piv = bpy.context.object; piv.name = f"{name}_W{tag}"
+        piv.parent = root; piv.location = (0, sd * 0.06, 0.03)
+        w = box(f"{name}Wing{tag}", (0.2, 0.36, 0.02), (0, 0, 0), "white")
+        child(w, piv, (0, sd * 0.18, 0))
+        w2 = box(f"{name}WingTip{tag}", (0.1, 0.16, 0.02), (0, 0, 0), "dark")
+        child(w2, piv, (-0.03, sd * 0.42, 0))
+    return root
+for i in range(6):
+    gull(f"Gull{i}")
 
 # ---------------- PREVIEW ----------------
 bpy.ops.object.light_add(type="SUN", location=(5, -5, 10))
 bpy.context.object.data.energy = 4
 bpy.context.object.rotation_euler = (math.radians(50), 0, math.radians(35))
-bpy.ops.object.empty_add(location=(0, 0, 1.8)); tgt = bpy.context.object
-bpy.ops.object.camera_add(location=(15, -15, 8)); cam = bpy.context.object
+bpy.ops.object.empty_add(location=eval(os.environ.get('TGT','(0, 0, 1.8)'))); tgt = bpy.context.object
+bpy.ops.object.camera_add(location=eval(os.environ.get('CAM','(15, -15, 8)'))); cam = bpy.context.object
 t = cam.constraints.new("TRACK_TO"); t.target = tgt
 t.track_axis = "TRACK_NEGATIVE_Z"; t.up_axis = "UP_Y"
 bpy.context.scene.camera = cam
@@ -340,11 +434,11 @@ sc = bpy.context.scene
 sc.render.engine = "BLENDER_EEVEE"
 sc.view_settings.view_transform = "Standard"
 sc.render.resolution_x, sc.render.resolution_y = 1100, 750
-sc.render.filepath = "/home/claude/build/preview2.png"
+sc.render.filepath = os.environ.get("OUT","/home/claude/build/preview2.png")
 bpy.ops.render.render(write_still=True)
 
 for o in list(bpy.data.objects):
-    if o.type in ("LIGHT", "CAMERA", "EMPTY"):
+    if o.type in ("LIGHT", "CAMERA") or o == tgt:
         bpy.data.objects.remove(o)
 bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_apply=True)
 print("EXPORTED", out)

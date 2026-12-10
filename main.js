@@ -51,6 +51,7 @@ applyTheme();
 
 let water = null, waterBase = null;
 const floaters = [];
+const birds = [];
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function wave(x, z, t) {
   const r = Math.hypot(x, z);
@@ -74,7 +75,7 @@ new GLTFLoader().load('island.glb', gltf => {
     }
     o.castShadow = !n.startsWith('Foam') && !n.startsWith('BoulderFoam');
     o.receiveShadow = true;
-    if (/^(Boat|Mast|Sail|Rowboat|RowSeat|Oar|Buoy)/.test(n)) {
+    if (o.parent === gltf.scene && /^Buoy/.test(n)) {
       const p = o.getWorldPosition(new THREE.Vector3());
       floaters.push({ o, y: o.position.y, x: p.x, z: p.z });
     }
@@ -82,6 +83,19 @@ new GLTFLoader().load('island.glb', gltf => {
       lampLight.position.copy(o.getWorldPosition(new THREE.Vector3()));
       lampLight.position.y += 0.2;
     }
+  });
+  for (const nm of ['Boat', 'Rowboat']) {
+    const o = gltf.scene.getObjectByName(nm);
+    if (o) { const p = o.getWorldPosition(new THREE.Vector3()); floaters.push({ o, y: o.position.y, x: p.x, z: p.z, tilt: true, rz: o.rotation.z }); }
+  }
+  const circ = [
+    { r: 3.0, h: 6.6, w: 0.9, ph: 0 }, { r: 3.6, h: 7.2, w: -0.8, ph: 2 },
+    { r: 8.5, h: 5.5, w: 0.5, ph: 1 }, { r: 10, h: 7.5, w: -0.42, ph: 4 },
+    { r: 12.5, h: 4.5, w: 0.36, ph: 3 }, { r: 6, h: 4.2, w: -0.6, ph: 5 },
+  ];
+  circ.forEach((c, i) => {
+    const g = gltf.scene.getObjectByName('Gull' + i);
+    if (g) birds.push({ g, wl: g.getObjectByName('Gull' + i + '_WL'), wr: g.getObjectByName('Gull' + i + '_WR'), ...c });
   });
   scene.add(gltf.scene);
   document.getElementById('loader').classList.add('hide');
@@ -113,7 +127,22 @@ renderer.setAnimationLoop(() => {
     pos.needsUpdate = true;
     water.geometry.computeVertexNormals();
   }
-  for (const f of floaters) f.o.position.y = f.y + wave(f.x, f.z, t) * 0.8;
+  for (const f of floaters) {
+    f.o.position.y = f.y + wave(f.x, f.z, t) * 0.8;
+    if (f.tilt) { f.o.rotation.x = Math.sin(t * 1.1 + f.x) * 0.04; f.o.rotation.z = Math.sin(t * 0.9 + f.z) * 0.035; }
+  }
+  for (const b of birds) {
+    const th = b.ph + t * b.w * 0.5;
+    const dir = Math.sign(b.w);
+    b.g.position.set(Math.cos(th) * b.r, b.h + Math.sin(t * 1.3 + b.ph) * 0.35, Math.sin(th) * b.r);
+    // facing the direction of travel, banking into the turn
+    b.g.rotation.order = 'YXZ';
+    b.g.rotation.y = dir > 0 ? -th - Math.PI / 2 : -th + Math.PI / 2;
+    b.g.rotation.x = -dir * 0.3;
+    const flap = Math.sin(t * 7 + b.ph * 2) * 0.55;
+    if (b.wl) b.wl.rotation.x = flap;
+    if (b.wr) b.wr.rotation.x = -flap;
+  }
   controls.update();
   renderer.render(scene, camera);
 });
