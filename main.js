@@ -83,10 +83,7 @@ new GLTFLoader().load('island.glb', gltf => {
       o.material.flatShading = true;
       o.frustumCulled = false;
       waterBase = o.geometry.attributes.position.array.slice();
-      o.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(waterBase.length), 3));
-      o.material.vertexColors = true;
-      o.material.color.set(0xffffff);
-      o.material.needsUpdate = true;
+      o.material.color.set(0x2a86b5);   // один цвет по всей воде
       return;
     }
     if (n === 'Foam1' || n === 'Foam2') { o.userData.by = o.position.y; foams.push(o); }
@@ -221,20 +218,7 @@ renderer.setAnimationLoop(() => {
   if (water) {
     const pos = water.geometry.attributes.position;
     const a = pos.array;
-    const col = water.geometry.attributes.color;
-    const ca = col.array;
-    for (let i = 0; i < a.length; i += 3) {
-      const x = waterBase[i], z = waterBase[i + 2];
-      a[i + 1] = waterBase[i + 1] + wave(x, z, t);
-      const r = Math.hypot(x, z);
-      const crest = smooth(0.62, 0.95, _s) * smooth(5, 15, r) * 0.95;
-      const shore = (0.5 + 0.5 * Math.sin(r * 3.2 - t * 2.6 + Math.sin(Math.atan2(z, x) * 7) * 1.2)) * (1 - smooth(4.6, 6.4, r)) * smooth(4.0, 4.5, r) * 0.9;
-      const foam = Math.max(crest, shore);
-      const dk = smooth(7, 22, r);
-      const cr = cShallow.r + (cDeep.r - cShallow.r) * dk, cg = cShallow.g + (cDeep.g - cShallow.g) * dk, cb = cShallow.b + (cDeep.b - cShallow.b) * dk;
-      ca[i] = cr + (cFoam.r - cr) * foam; ca[i + 1] = cg + (cFoam.g - cg) * foam; ca[i + 2] = cb + (cFoam.b - cb) * foam;
-    }
-    col.needsUpdate = true;
+    for (let i = 0; i < a.length; i += 3) a[i + 1] = waterBase[i + 1] + wave(waterBase[i], waterBase[i + 2], t);
     pos.needsUpdate = true;
     water.geometry.computeVertexNormals();
   }
